@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# /Users/paulflynn/Dev/test_data/source
 
-import os
 import sys
 
 from utils.get_file_paths_in_directories import get_file_paths_in_directories
@@ -24,7 +22,6 @@ def main():
     tool_name = sys.argv[1]
 
     if tool_name == "find_dupes":
-
         with open("image_hashes.txt", "w") as hash_text:
             # for hash_value, path in image_hashes.items():
             for hash in media_hashes:
@@ -46,14 +43,13 @@ def main():
             return
 
     if tool_name == "organize":
-        cwd = os.getcwd()
-        target_directory = os.path.join(cwd, "tmp")
+        target_directory = input("Enter the target directory path: ")
         test_input = input(
             "Create printout of changes before actually moving files? True/False "
         )
         test = test_input == "True"
 
-        rename_and_move_media_files(target_directory, directory_to_check, test)
+        rename_and_move_media_files(directory_to_check, target_directory, test)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,6 @@
 import os
 
 from send2trash import send2trash
-
 from utils.error_handling import (
     path_to_remove_does_not_exist,
     path_to_remove_general_error,
