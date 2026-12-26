@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+import sys
 
 from utils.argument_parser import parse_args
 from utils.get_file_paths_in_directories import get_file_paths_in_directories
@@ -16,7 +17,14 @@ def main():
 
     if tool_name == "find_dupes" or tool_name == "prune_media":
         files_to_process = get_file_paths_in_directories(directory_to_check)
-        media_hashes = get_media_hashes(files_to_process)
+        hash_result = get_media_hashes(files_to_process)
+        media_hashes = hash_result.media_hashes
+
+        for hashing_error in hash_result.errors:
+            print(
+                f"Could not hash {hashing_error.file_path}: {hashing_error.reason}",
+                file=sys.stderr,
+            )
 
     if tool_name == "find_dupes":
         with open("image_hashes.txt", "w") as hash_text:
