@@ -40,39 +40,6 @@ def configure_logging(output_directory: Path) -> Path:
     return log_path
 
 
-def path_to_remove_does_not_exist(file_path: str, error: FileNotFoundError):
-    LOGGER.error("FileNotFoundError: %s - %s", file_path, error)
-
-
-def path_to_remove_is_directory(file_path: str, error: OSError):
-    LOGGER.error("OSError: %s - %s", file_path, error)
-
-
-def path_to_remove_general_error(file_path: str, error: Exception):
-    LOGGER.error("Error: %s", error)
-
-
-def no_directories_to_check():
-    LOGGER.error("No directories provided to check")
-
-
-def directory_does_not_exist(dir_path: str):
-    LOGGER.error("Directory does not exist: %s", dir_path)
-
-
-def directory_to_keep_out_of_range(directories: list[str], dir_to_keep_index: int):
-    LOGGER.error(
-        "Invalid directory to keep (%s: %s); directory to keep must be within "
-        "those selected",
-        directories[dir_to_keep_index],
-        dir_to_keep_index,
-    )
-
-
-def path_is_not_file(file_path: str):
-    LOGGER.error("%s is not a file", file_path)
-
-
 def exiftool_organize_error(
     dir: str,
     result: CompletedProcess[str] | None = None,
