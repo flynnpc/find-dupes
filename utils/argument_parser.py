@@ -30,10 +30,16 @@ def parse_args():
         type=existing_directory,
         help="Destination directory for organize (required with organize).",
     )
-    parser.add_argument(
+    organize_mode = parser.add_mutually_exclusive_group()
+    organize_mode.add_argument(
         "--test",
         action="store_true",
         help="Print organize changes without moving or renaming files.",
+    )
+    organize_mode.add_argument(
+        "--move",
+        action="store_true",
+        help="Move and rename files in organize mode.",
     )
 
     args = parser.parse_args()
@@ -41,9 +47,29 @@ def parse_args():
     if args.tool == "organize":
         if args.target_directory is None:
             parser.error("--target-directory is required with organize")
+        if not args.test and not args.move:
+            parser.error("organize requires --test or --move")
+
+        source_directory = os.path.realpath(args.directory)
+        target_directory = os.path.realpath(args.target_directory)
+        try:
+            source_inside_target = os.path.commonpath(
+                [source_directory, target_directory]
+            ) == target_directory
+            target_inside_source = os.path.commonpath(
+                [source_directory, target_directory]
+            ) == source_directory
+        except ValueError:
+            source_inside_target = False
+            target_inside_source = False
+
+        if source_inside_target or target_inside_source:
+            parser.error(
+                "organize source and target directories cannot overlap"
+            )
     elif args.target_directory is not None:
         parser.error("--target-directory is only valid with organize")
-    if args.tool != "organize" and args.test:
-        parser.error("--test is only valid with organize")
+    if args.tool != "organize" and (args.test or args.move):
+        parser.error("--test and --move are only valid with organize")
 
     return args

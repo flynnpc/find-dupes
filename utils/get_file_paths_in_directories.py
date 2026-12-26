@@ -1,18 +1,42 @@
 import os
+import sys
 
-from utils.error_handling import path_is_not_file
+from constants import MEDIA_FILE_TYPES
 
 
 def get_file_paths_in_directories(directory: str) -> list[str]:
-    file_paths_to_process = []
+    file_paths_to_process: list[str] = []
+    visited_directories: set[str] = set()
 
-    directory_paths = {}
-    for root, _, files in os.walk(directory):
-        directory_paths[root] = files
+    def report_walk_error(error: OSError) -> None:
+        print(
+            f"Could not traverse directory: {error}",
+            file=sys.stderr,
+        )
 
-    for directory_root in directory_paths:
-        paths = directory_paths[directory_root]
-        file_paths = [os.path.join(directory_root, path) for path in paths]
-        file_paths_to_process.extend(file_paths)
+    for root, directory_names, files in os.walk(
+        directory,
+        topdown=True,
+        onerror=report_walk_error,
+        followlinks=True,
+    ):
+        resolved_root = os.path.realpath(root)
+        if resolved_root in visited_directories:
+            directory_names.clear()
+            continue
+        visited_directories.add(resolved_root)
+
+        directory_names[:] = [
+            directory_name
+            for directory_name in directory_names
+            if os.path.realpath(os.path.join(root, directory_name))
+            not in visited_directories
+        ]
+
+        file_paths_to_process.extend(
+            os.path.join(root, file_name)
+            for file_name in files
+            if file_name.lower().endswith(MEDIA_FILE_TYPES)
+        )
 
     return file_paths_to_process
