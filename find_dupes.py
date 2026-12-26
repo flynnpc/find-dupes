@@ -4,6 +4,8 @@
 import sys
 
 from utils.argument_parser import parse_args
+from utils.app_paths import get_default_output_directory
+from utils.error_handling import configure_logging
 from utils.get_file_paths_in_directories import get_file_paths_in_directories
 from utils.hash_helpers import get_media_hashes
 from utils.organizer_helpers import rename_and_move_media_files
@@ -11,6 +13,19 @@ from utils.organizer_helpers import rename_and_move_media_files
 
 def main():
     args = parse_args()
+    output_directory = (
+        args.output if args.output is not None else get_default_output_directory()
+    )
+    try:
+        log_path = configure_logging(output_directory)
+    except OSError as error:
+        print(
+            f"Could not create output directory or log file: {error}",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+
+    print(f"Log file: {log_path}")
 
     tool_name = args.tool
     directory_to_check = args.directory
@@ -27,13 +42,18 @@ def main():
             )
 
     if tool_name == "find_dupes":
-        with open("image_hashes.txt", "w") as hash_text:
-            for hash in media_hashes:
-                if len(media_hashes[hash]) > 1:
-                    hash_text.write(f"{hash}:\n")
-                    for image_path in media_hashes[hash]:
-                        hash_text.write(f"  {image_path}\n")
-                    hash_text.write("\n")
+        report_path = output_directory / "image_hashes.txt"
+        try:
+            with report_path.open("w", encoding="utf-8") as hash_text:
+                for hash in media_hashes:
+                    if len(media_hashes[hash]) > 1:
+                        hash_text.write(f"{hash}:\n")
+                        for image_path in media_hashes[hash]:
+                            hash_text.write(f"  {image_path}\n")
+                        hash_text.write("\n")
+        except OSError as error:
+            print(f"Could not write report {report_path}: {error}", file=sys.stderr)
+            raise SystemExit(1)
 
     if tool_name == "prune_media":
         print("Feature not yet available")
