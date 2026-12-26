@@ -42,11 +42,16 @@ def main():
         #     return
 
     if tool_name == "organize":
-        rename_and_move_media_files(
+        organize_result = rename_and_move_media_files(
             directory_to_check,
             args.target_directory,
             args.test,
         )
+        if organize_result.stderr:
+            print(organize_result.stderr, file=sys.stderr)
+        if not organize_result.success:
+            print(organize_result.message, file=sys.stderr)
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

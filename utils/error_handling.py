@@ -55,10 +55,30 @@ def path_is_not_file(file_path: str):
         log_file.write(f"{file_path} is not a file.\n")
 
 
-def exiftool_organize_error(dir: str, result: CompletedProcess[str]):
+def exiftool_organize_error(
+    dir: str,
+    result: CompletedProcess[str] | None = None,
+    message: str = "",
+):
     with open("error_log.txt", "a") as log_file:
         error_log_timestamp(log_file)
-        log_file.write(result.stdout)
-        log_file.write("\n----------errors-----------\n\n")
         log_file.write(f"Errors while organizing the following directory: {dir}:\n")
+        if message:
+            log_file.write(message)
+            log_file.write("\n")
+        if result is not None:
+            log_file.write(f"Return code: {result.returncode}\n")
+            log_file.write("----------stdout-----------\n")
+            log_file.write(result.stdout)
+            log_file.write("\n----------stderr-----------\n")
+            log_file.write(result.stderr)
+
+
+def exiftool_organize_warning(dir: str, result: CompletedProcess[str]):
+    with open("error_log.txt", "a") as log_file:
+        error_log_timestamp(log_file)
+        log_file.write(
+            f"Warnings while organizing the following directory: {dir}:\n"
+        )
+        log_file.write(f"Return code: {result.returncode}\n")
         log_file.write(result.stderr)

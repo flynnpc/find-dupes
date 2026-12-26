@@ -1,7 +1,12 @@
 import os
+import shutil
 import subprocess
+from dataclasses import dataclass
 
-from utils.error_handling import exiftool_organize_error
+from utils.error_handling import (
+    exiftool_organize_error,
+    exiftool_organize_warning,
+)
 
 EXIFTOOL_TEST_CMD = "-testname<"
 EXIFTOOL_DIRECTORY_CMD = "-filename<"
@@ -17,17 +22,45 @@ EXIFTOOL_PARAMS = [
 ]
 
 
-def rename_and_move_media_files(directory: str, target_path: str, test=False):
+@dataclass(frozen=True)
+class OrganizeResult:
+    success: bool
+    message: str
+    returncode: int | None = None
+    stdout: str = ""
+    stderr: str = ""
+
+
+def rename_and_move_media_files(
+    directory: str, target_path: str, test: bool = False
+) -> OrganizeResult:
     """
-    needs description
+    Organize media recursively with ExifTool.
 
     Args:
-        target_path (str:):
-        file_paths_to_process list(str):
+        directory: Existing source directory to scan recursively.
+        target_path: Existing destination directory.
+        test: Print ExifTool's proposed filenames without moving files.
 
     Returns:
-        None
+        OrganizeResult describing success or the failure encountered.
     """
+
+    if not os.path.isdir(directory):
+        message = f"Source directory does not exist or is not a directory: {directory}"
+        exiftool_organize_error(directory, message=message)
+        return OrganizeResult(success=False, message=message)
+
+    if not os.path.isdir(target_path):
+        message = f"Target directory does not exist or is not a directory: {target_path}"
+        exiftool_organize_error(directory, message=message)
+        return OrganizeResult(success=False, message=message)
+
+    exiftool_executable = shutil.which("exiftool")
+    if exiftool_executable is None:
+        message = "ExifTool executable was not found on PATH"
+        exiftool_organize_error(directory, message=message)
+        return OrganizeResult(success=False, message=message)
 
     output_path = os.path.join(target_path, f"%Y/%m/{EXIFTOOL_DATE_FILENAME_FMT}")
 
@@ -39,13 +72,44 @@ def rename_and_move_media_files(directory: str, target_path: str, test=False):
             f"{EXIFTOOL_DIRECTORY_CMD}{tag}" for tag in EXIFTOOL_TAGS
         ]
 
-    # for dir in file_paths_to_process:
-    # exiftool_result = subprocess.run(["exiftool", *EXIFTOOL_PARAMS, output_path, *tag_command, dir], capture_output=True, text=True)
-    exiftool_result = subprocess.run(
-        ["exiftool", *EXIFTOOL_PARAMS, output_path, *tag_command, directory],
-        capture_output=True,
-        text=True,
-    )
+    try:
+        exiftool_result = subprocess.run(
+            [
+                exiftool_executable,
+                *EXIFTOOL_PARAMS,
+                output_path,
+                *tag_command,
+                directory,
+            ],
+            capture_output=True,
+            text=True,
+        )
+    except OSError as error:
+        message = f"Could not start ExifTool: {error}"
+        exiftool_organize_error(directory, message=message)
+        return OrganizeResult(success=False, message=message)
 
-    if exiftool_result.stderr:
+    if exiftool_result.returncode != 0:
+        details = exiftool_result.stderr.strip() or exiftool_result.stdout.strip()
+        message = f"ExifTool exited with return code {exiftool_result.returncode}"
+        if details:
+            message = f"{message}: {details}"
         exiftool_organize_error(directory, exiftool_result)
+        return OrganizeResult(
+            success=False,
+            message=message,
+            returncode=exiftool_result.returncode,
+            stdout=exiftool_result.stdout,
+            stderr=exiftool_result.stderr,
+        )
+
+    if exiftool_result.stderr.strip():
+        exiftool_organize_warning(directory, exiftool_result)
+
+    return OrganizeResult(
+        success=True,
+        message="ExifTool completed successfully",
+        returncode=exiftool_result.returncode,
+        stdout=exiftool_result.stdout,
+        stderr=exiftool_result.stderr,
+    )
