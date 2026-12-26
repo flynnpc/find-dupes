@@ -16,9 +16,8 @@ EXIFTOOL_PARAMS = [
     "-d",  # Use date format
 ]
 
-def rename_and_move_media_files(
-    file_paths_to_process: list[str], target_path: str,  test=False
-):
+
+def rename_and_move_media_files(directory: str, target_path: str, test=False):
     """
     needs description
 
@@ -36,10 +35,17 @@ def rename_and_move_media_files(
         tag_command: list[str] = [f"{EXIFTOOL_TEST_CMD}{tag}" for tag in EXIFTOOL_TAGS]
 
     else:
-        tag_command: list[str] = [f"{EXIFTOOL_DIRECTORY_CMD}{tag}" for tag in EXIFTOOL_TAGS]
+        tag_command: list[str] = [
+            f"{EXIFTOOL_DIRECTORY_CMD}{tag}" for tag in EXIFTOOL_TAGS
+        ]
 
-    for dir in file_paths_to_process:
-        exiftool_result = subprocess.run(["exiftool", *EXIFTOOL_PARAMS, output_path, *tag_command, dir], capture_output=True, text=True)
-            
-        if exiftool_result.stderr:
-            exiftool_organize_error(dir, exiftool_result)
+    # for dir in file_paths_to_process:
+    # exiftool_result = subprocess.run(["exiftool", *EXIFTOOL_PARAMS, output_path, *tag_command, dir], capture_output=True, text=True)
+    exiftool_result = subprocess.run(
+        ["exiftool", *EXIFTOOL_PARAMS, output_path, *tag_command, directory],
+        capture_output=True,
+        text=True,
+    )
+
+    if exiftool_result.stderr:
+        exiftool_organize_error(directory, exiftool_result)

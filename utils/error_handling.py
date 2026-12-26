@@ -62,3 +62,18 @@ def exiftool_organize_error(dir: str, result: CompletedProcess[str]):
         log_file.write("\n----------errors-----------\n\n")
         log_file.write(f"Errors while organizing the following directory: {dir}:\n")
         log_file.write(result.stderr)
+
+
+def check_inputs(arguments: list[str]):
+    if not arguments:  # empty list is falsey
+        print("No arguments provided")
+        return False
+    elif not arguments[1]:  # empty string is falsey
+        print(
+            "Tool name was not provided. Options include find_dupes, prune_media, and organize"
+        )
+        return False
+    elif not arguments[2]:
+        print("Directory path was not provided")
+        return False
+    return True
