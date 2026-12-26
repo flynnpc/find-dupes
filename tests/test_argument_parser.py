@@ -74,6 +74,23 @@ class ArgumentParserTests(unittest.TestCase):
         self.assertFalse(args.test)
         self.assertTrue(args.move)
 
+    def test_output_directory_is_created_and_parsed(self):
+        with tempfile.TemporaryDirectory() as source_directory:
+            with tempfile.TemporaryDirectory() as parent_directory:
+                output_directory = Path(parent_directory) / "reports"
+                argv = [
+                    "find_dupes.py",
+                    "find_dupes",
+                    source_directory,
+                    "--output",
+                    str(output_directory),
+                ]
+                with patch("sys.argv", argv):
+                    args = parse_args()
+
+                self.assertTrue(output_directory.is_dir())
+                self.assertEqual(args.output, output_directory.resolve())
+
 
 if __name__ == "__main__":
     unittest.main()

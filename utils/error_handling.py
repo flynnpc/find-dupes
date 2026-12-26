@@ -1,58 +1,76 @@
-from datetime import datetime
-from io import TextIOWrapper
+import logging
+from pathlib import Path
 from subprocess import CompletedProcess
+import sys
 
 
-def error_log_timestamp(write_file: TextIOWrapper):
-    write_file.write(f"\n{'='*20} Error Log - {datetime.now()} {'='*20}\n")
+LOGGER = logging.getLogger("find_dupes")
+
+
+def configure_logging(output_directory: Path) -> Path:
+    output_directory.mkdir(parents=True, exist_ok=True)
+    log_path = output_directory / "find-dupes.log"
+
+    LOGGER.setLevel(logging.INFO)
+    LOGGER.propagate = False
+
+    if not any(
+        isinstance(handler, logging.FileHandler)
+        and Path(handler.baseFilename) == log_path
+        for handler in LOGGER.handlers
+    ):
+        file_handler = logging.FileHandler(log_path, encoding="utf-8")
+        file_handler.setFormatter(
+            logging.Formatter(
+                "%(asctime)s %(levelname)s %(name)s %(message)s"
+            )
+        )
+        LOGGER.addHandler(file_handler)
+
+    if not any(
+        isinstance(handler, logging.StreamHandler)
+        and not isinstance(handler, logging.FileHandler)
+        for handler in LOGGER.handlers
+    ):
+        stderr_handler = logging.StreamHandler(sys.stderr)
+        stderr_handler.setLevel(logging.WARNING)
+        stderr_handler.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
+        LOGGER.addHandler(stderr_handler)
+
+    return log_path
 
 
 def path_to_remove_does_not_exist(file_path: str, error: FileNotFoundError):
-
-    with open("error_log.txt", "a") as log_file:
-        error_log_timestamp(log_file)
-        log_file.write(f"FileNotFoundError: {file_path} - {error}\n")
+    LOGGER.error("FileNotFoundError: %s - %s", file_path, error)
 
 
 def path_to_remove_is_directory(file_path: str, error: OSError):
-
-    with open("error_log.txt", "a") as log_file:
-        error_log_timestamp(log_file)
-        log_file.write(f"OSError: {file_path} - {error}\n")
+    LOGGER.error("OSError: %s - %s", file_path, error)
 
 
 def path_to_remove_general_error(file_path: str, error: Exception):
-
-    with open("error_log.txt", "a") as log_file:
-        error_log_timestamp(log_file)
-        log_file.write(f"Error: {file_path} - {error}\n")
+    LOGGER.error("Error: %s", error)
 
 
 def no_directories_to_check():
-    with open("error_log.txt", "a") as log_file:
-        error_log_timestamp(log_file)
-        log_file.write("No directories provided to check.\n")
+    LOGGER.error("No directories provided to check")
 
 
 def directory_does_not_exist(dir_path: str):
-    with open("error_log.txt", "a") as log_file:
-        error_log_timestamp(log_file)
-        log_file.write(f"Directory does not exist: {dir_path}\n")
+    LOGGER.error("Directory does not exist: %s", dir_path)
 
 
 def directory_to_keep_out_of_range(directories: list[str], dir_to_keep_index: int):
-    with open("error_log.txt", "a") as log_file:
-        error_log_timestamp(log_file)
-        log_file.write(
-            f"""Invalid directory to keep ({directories[dir_to_keep_index]}: {dir_to_keep_index})\n
-                       directory to keep must be within those selected in directories list\n"""
-        )
+    LOGGER.error(
+        "Invalid directory to keep (%s: %s); directory to keep must be within "
+        "those selected",
+        directories[dir_to_keep_index],
+        dir_to_keep_index,
+    )
 
 
 def path_is_not_file(file_path: str):
-    with open("error_log.txt", "a") as log_file:
-        error_log_timestamp(log_file)
-        log_file.write(f"{file_path} is not a file.\n")
+    LOGGER.error("%s is not a file", file_path)
 
 
 def exiftool_organize_error(
@@ -60,25 +78,19 @@ def exiftool_organize_error(
     result: CompletedProcess[str] | None = None,
     message: str = "",
 ):
-    with open("error_log.txt", "a") as log_file:
-        error_log_timestamp(log_file)
-        log_file.write(f"Errors while organizing the following directory: {dir}:\n")
-        if message:
-            log_file.write(message)
-            log_file.write("\n")
-        if result is not None:
-            log_file.write(f"Return code: {result.returncode}\n")
-            log_file.write("----------stdout-----------\n")
-            log_file.write(result.stdout)
-            log_file.write("\n----------stderr-----------\n")
-            log_file.write(result.stderr)
+    LOGGER.error("Failed to organize directory: %s", dir)
+    if message:
+        LOGGER.error("%s", message)
+    if result is not None:
+        LOGGER.error("Return code: %s", result.returncode)
+        if result.stdout:
+            LOGGER.error("ExifTool stdout: %s", result.stdout.rstrip())
+        if result.stderr:
+            LOGGER.error("ExifTool stderr: %s", result.stderr.rstrip())
 
 
 def exiftool_organize_warning(dir: str, result: CompletedProcess[str]):
-    with open("error_log.txt", "a") as log_file:
-        error_log_timestamp(log_file)
-        log_file.write(
-            f"Warnings while organizing the following directory: {dir}:\n"
-        )
-        log_file.write(f"Return code: {result.returncode}\n")
-        log_file.write(result.stderr)
+    LOGGER.warning("Warnings while organizing directory: %s", dir)
+    LOGGER.warning("Return code: %s", result.returncode)
+    if result.stderr:
+        LOGGER.warning("ExifTool stderr: %s", result.stderr.rstrip())

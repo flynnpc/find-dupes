@@ -1,5 +1,19 @@
 import argparse
 import os
+from pathlib import Path
+
+
+def output_directory(directory: str) -> Path:
+    path = Path(directory).expanduser().resolve()
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError as error:
+        raise argparse.ArgumentTypeError(
+            f"could not create output directory {path}: {error}"
+        ) from error
+    if not path.is_dir():
+        raise argparse.ArgumentTypeError(f"output path is not a directory: {path}")
+    return path
 
 
 def existing_directory(directory: str) -> str:
@@ -40,6 +54,12 @@ def parse_args():
         "--move",
         action="store_true",
         help="Move and rename files in organize mode.",
+    )
+    parser.add_argument(
+        "-o",
+        "--output",
+        type=output_directory,
+        help="Directory for logs and reports (uses OS conventions by default).",
     )
 
     args = parser.parse_args()
