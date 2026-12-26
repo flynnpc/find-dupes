@@ -17,6 +17,21 @@ class MediaHashResult:
     errors: list[HashingError] = field(default_factory=list)
 
 
+def calculate_sha256(file_path: str, expected_size: int | None = None) -> str:
+    """Hash a file in 1 MiB chunks and optionally verify its size."""
+    with open(file_path, "rb") as file:
+        if expected_size is not None:
+            opened_file_size = os.fstat(file.fileno()).st_size
+            if opened_file_size != expected_size:
+                raise OSError("file changed size while hashes were being collected")
+
+        hasher = hashlib.sha256()
+        while chunk := file.read(1024 * 1024):
+            hasher.update(chunk)
+
+    return hasher.hexdigest()
+
+
 def get_media_hashes(
     file_paths: list[str],
     existing_media_hashes: dict[str, list[str]] | None = None,
@@ -56,25 +71,10 @@ def get_media_hashes(
 
         for file_path in matching_size_paths:
             try:
-                with open(file_path, "rb") as file:
-                    opened_file_size = os.fstat(file.fileno()).st_size
-                    if opened_file_size != file_size:
-                        result.errors.append(
-                            HashingError(
-                                file_path,
-                                "file changed size while hashes were being collected",
-                            )
-                        )
-                        continue
-
-                    hasher = hashlib.sha256()
-                    while chunk := file.read(1024 * 1024):
-                        hasher.update(chunk)
+                image_hash = calculate_sha256(file_path, expected_size=file_size)
             except OSError as error:
                 result.errors.append(HashingError(file_path, str(error)))
                 continue
-
-            image_hash = hasher.hexdigest()
 
             if image_hash in result.media_hashes:
                 result.media_hashes[image_hash].append(file_path)

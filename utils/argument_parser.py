@@ -55,6 +55,11 @@ def parse_args():
         action="store_true",
         help="Move and rename files in organize mode.",
     )
+    organize_mode.add_argument(
+        "--trash",
+        action="store_true",
+        help="Send duplicate files to trash in prune mode.",
+    )
     parser.add_argument(
         "-o",
         "--output",
@@ -89,7 +94,12 @@ def parse_args():
             )
     elif args.target_directory is not None:
         parser.error("--target-directory is only valid with organize")
-    if args.tool != "organize" and (args.test or args.move):
-        parser.error("--test and --move are only valid with organize")
+    if args.tool == "prune_media":
+        if not args.test and not args.trash:
+            parser.error("prune_media requires --test or --trash")
+        if args.move:
+            parser.error("--move is only valid with organize")
+    elif args.tool != "organize" and (args.test or args.trash):
+        parser.error("--test and --trash are only valid with organize or prune_media")
 
     return args

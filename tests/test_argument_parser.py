@@ -74,6 +74,33 @@ class ArgumentParserTests(unittest.TestCase):
         self.assertFalse(args.test)
         self.assertTrue(args.move)
 
+    def test_prune_requires_test_or_trash(self):
+        with tempfile.TemporaryDirectory() as source_directory:
+            argv = [
+                "find_dupes.py",
+                "prune_media",
+                source_directory,
+            ]
+            with patch("sys.argv", argv):
+                with self.assertRaises(SystemExit) as raised:
+                    parse_args()
+
+        self.assertEqual(raised.exception.code, 2)
+
+    def test_valid_prune_trash_mode_parses(self):
+        with tempfile.TemporaryDirectory() as source_directory:
+            argv = [
+                "find_dupes.py",
+                "prune_media",
+                source_directory,
+                "--trash",
+            ]
+            with patch("sys.argv", argv):
+                args = parse_args()
+
+        self.assertFalse(args.test)
+        self.assertTrue(args.trash)
+
     def test_output_directory_is_created_and_parsed(self):
         with tempfile.TemporaryDirectory() as source_directory:
             with tempfile.TemporaryDirectory() as parent_directory:

@@ -5,10 +5,11 @@ import sys
 
 from utils.argument_parser import parse_args
 from utils.app_paths import get_default_output_directory
-from utils.error_handling import configure_logging
+from utils.error_handling import LOGGER, configure_logging
 from utils.get_file_paths_in_directories import get_file_paths_in_directories
 from utils.hash_helpers import get_media_hashes
 from utils.organizer_helpers import rename_and_move_media_files
+from utils.pruning import prune_media_paths
 
 
 def main():
@@ -56,10 +57,29 @@ def main():
             raise SystemExit(1)
 
     if tool_name == "prune_media":
-        print("Feature not yet available")
-        # pruned_paths = prune_media_paths(media_hashes)
-        # if not pruned_paths:
-        #     return
+        pruning_result = prune_media_paths(media_hashes, dry_run=args.test)
+
+        for kept_path in pruning_result.kept_paths:
+            print(f"Keeping: {kept_path}")
+            LOGGER.info("Keeping duplicate-file original: %s", kept_path)
+
+        for proposed_path in pruning_result.proposed_paths:
+            print(f"Would trash: {proposed_path}")
+            LOGGER.info("Would trash duplicate file: %s", proposed_path)
+
+        for trashed_path in pruning_result.trashed_paths:
+            print(f"Trashed: {trashed_path}")
+            LOGGER.info("Trashed duplicate file: %s", trashed_path)
+
+        for pruning_error in pruning_result.errors:
+            error_message = (
+                f"Could not prune {pruning_error.file_path}: "
+                f"{pruning_error.reason}"
+            )
+            print(error_message, file=sys.stderr)
+            LOGGER.error("%s", error_message)
+        if pruning_result.errors:
+            raise SystemExit(1)
 
     if tool_name == "organize":
         organize_result = rename_and_move_media_files(
