@@ -18,7 +18,7 @@ def get_file_paths_in_directories(directory: str) -> list[str]:
         directory,
         topdown=True,
         onerror=report_walk_error,
-        followlinks=True,
+        followlinks=False,
     ):
         resolved_root = os.path.realpath(root)
         if resolved_root in visited_directories:
@@ -29,14 +29,16 @@ def get_file_paths_in_directories(directory: str) -> list[str]:
         directory_names[:] = [
             directory_name
             for directory_name in directory_names
-            if os.path.realpath(os.path.join(root, directory_name))
+            if not os.path.islink(os.path.join(root, directory_name))
+            and os.path.realpath(os.path.join(root, directory_name))
             not in visited_directories
         ]
 
         file_paths_to_process.extend(
             os.path.join(root, file_name)
             for file_name in files
-            if file_name.lower().endswith(MEDIA_FILE_TYPES)
+            if not os.path.islink(os.path.join(root, file_name))
+            and file_name.lower().endswith(MEDIA_FILE_TYPES)
         )
 
     return file_paths_to_process

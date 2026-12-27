@@ -21,7 +21,10 @@ class PruningResult:
 
 
 def prune_media_paths(
-    media_hashes: dict[str, list[str]], dry_run: bool = False
+    media_hashes: dict[str, list[str]],
+    dry_run: bool = False,
+    file_content_hashes: dict[str, str] | None = None,
+    file_sizes: dict[str, int] | None = None,
 ) -> PruningResult:
     """Keep the first duplicate and trash or preview the remaining copies."""
 
@@ -38,10 +41,32 @@ def prune_media_paths(
             )
             continue
 
-        try:
-            kept_hash = calculate_sha256(kept_path)
-        except OSError as error:
-            result.errors.append(PruningError(kept_path, str(error)))
+        if file_content_hashes is not None:
+            kept_hash = file_content_hashes.get(kept_path)
+            if file_sizes is not None:
+                try:
+                    if os.path.getsize(kept_path) != file_sizes.get(kept_path):
+                        result.errors.append(
+                            PruningError(
+                                kept_path,
+                                "file changed size after duplicate detection",
+                            )
+                        )
+                        continue
+                except OSError as error:
+                    result.errors.append(PruningError(kept_path, str(error)))
+                    continue
+        else:
+            try:
+                kept_hash = calculate_sha256(kept_path)
+            except OSError as error:
+                result.errors.append(PruningError(kept_path, str(error)))
+                continue
+
+        if kept_hash is None:
+            result.errors.append(
+                PruningError(kept_path, "hash not available for kept file")
+            )
             continue
 
         if kept_hash != media_hash:
@@ -65,10 +90,41 @@ def prune_media_paths(
                 )
                 continue
 
-            try:
-                duplicate_hash = calculate_sha256(duplicate_path)
-            except OSError as error:
-                result.errors.append(PruningError(duplicate_path, str(error)))
+            if file_content_hashes is not None:
+                duplicate_hash = file_content_hashes.get(duplicate_path)
+                if file_sizes is not None:
+                    try:
+                        if os.path.getsize(duplicate_path) != file_sizes.get(
+                            duplicate_path
+                        ):
+                            result.errors.append(
+                                PruningError(
+                                    duplicate_path,
+                                    "file changed size after duplicate detection",
+                                )
+                            )
+                            continue
+                    except OSError as error:
+                        result.errors.append(
+                            PruningError(duplicate_path, str(error))
+                        )
+                        continue
+            else:
+                try:
+                    duplicate_hash = calculate_sha256(duplicate_path)
+                except OSError as error:
+                    result.errors.append(
+                        PruningError(duplicate_path, str(error))
+                    )
+                    continue
+
+            if duplicate_hash is None:
+                result.errors.append(
+                    PruningError(
+                        duplicate_path,
+                        "hash not available for duplicate file",
+                    )
+                )
                 continue
 
             if duplicate_hash != media_hash:

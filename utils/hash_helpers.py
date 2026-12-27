@@ -14,6 +14,8 @@ class HashingError:
 @dataclass
 class MediaHashResult:
     media_hashes: dict[str, list[str]] = field(default_factory=dict)
+    file_content_hashes: dict[str, str] = field(default_factory=dict)
+    file_sizes: dict[str, int] = field(default_factory=dict)
     errors: list[HashingError] = field(default_factory=list)
 
 
@@ -80,5 +82,7 @@ def get_media_hashes(
                 result.media_hashes[image_hash].append(file_path)
             else:
                 result.media_hashes[image_hash] = [file_path]
+            result.file_content_hashes[file_path] = image_hash
+            result.file_sizes[file_path] = file_size
 
     return result

@@ -21,6 +21,14 @@ EXIFTOOL_PARAMS = [
     "-d",  # Use date format
 ]
 
+def exiftool_reported_error(exiftool_result: subprocess.CompletedProcess[str]) -> bool:
+    combined_output = f"{exiftool_result.stdout}\n{exiftool_result.stderr}"
+    for line in combined_output.splitlines():
+        normalized_line = line.strip().lower()
+        if normalized_line.startswith("error") or " error:" in normalized_line:
+            return True
+    return False
+
 
 @dataclass(frozen=True)
 class OrganizeResult:
@@ -89,9 +97,15 @@ def rename_and_move_media_files(
         exiftool_organize_error(directory, message=message)
         return OrganizeResult(success=False, message=message)
 
-    if exiftool_result.returncode != 0:
+    if exiftool_result.returncode != 0 or exiftool_reported_error(
+        exiftool_result
+    ):
         details = exiftool_result.stderr.strip() or exiftool_result.stdout.strip()
-        message = f"ExifTool exited with return code {exiftool_result.returncode}"
+        message = (
+            f"ExifTool exited with return code {exiftool_result.returncode}"
+            if exiftool_result.returncode != 0
+            else "ExifTool reported a file-processing error"
+        )
         if details:
             message = f"{message}: {details}"
         exiftool_organize_error(directory, exiftool_result)
