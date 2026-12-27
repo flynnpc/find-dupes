@@ -8,6 +8,37 @@ from utils.pruning import PruningError, PruningResult, prune_media_paths
 
 
 class PruningTests(unittest.TestCase):
+    def test_cached_hash_is_reused_without_rehashing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            first_path = Path(directory) / "first.jpg"
+            second_path = Path(directory) / "second.jpg"
+            content = b"identical media"
+            first_path.write_bytes(content)
+            second_path.write_bytes(content)
+
+            import hashlib
+
+            media_hash = hashlib.sha256(content).hexdigest()
+            with patch(
+                "utils.pruning.calculate_sha256",
+            ) as calculate_sha256_mock:
+                result = prune_media_paths(
+                    {media_hash: [str(first_path), str(second_path)]},
+                    dry_run=True,
+                    file_content_hashes={
+                        str(first_path): media_hash,
+                        str(second_path): media_hash,
+                    },
+                    file_sizes={
+                        str(first_path): len(content),
+                        str(second_path): len(content),
+                    },
+                )
+
+        calculate_sha256_mock.assert_not_called()
+        self.assertEqual(result.kept_paths, [str(first_path)])
+        self.assertEqual(result.proposed_paths, [str(second_path)])
+
     def test_pruning_results_are_logged(self):
         with tempfile.TemporaryDirectory() as output_directory:
             args = SimpleNamespace(
@@ -22,6 +53,14 @@ class PruningTests(unittest.TestCase):
             hash_result = SimpleNamespace(
                 media_hashes={"hash": ["keep.jpg", "duplicate.jpg"]},
                 errors=[],
+                file_content_hashes={
+                    "keep.jpg": "hash",
+                    "duplicate.jpg": "hash",
+                },
+                file_sizes={
+                    "keep.jpg": 10,
+                    "duplicate.jpg": 10,
+                },
             )
             pruning_result = PruningResult(
                 kept_paths=["keep.jpg"],

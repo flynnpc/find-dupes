@@ -26,7 +26,7 @@ class GetFilePathsTests(unittest.TestCase):
             [str(media_path), str(nested_media_path)],
         )
 
-    def test_directory_symlinks_are_followed(self):
+    def test_directory_symlinks_are_not_duplicated(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             real_directory = root / "real"
@@ -43,9 +43,7 @@ class GetFilePathsTests(unittest.TestCase):
             found_paths = get_file_paths_in_directories(directory)
 
         self.assertEqual(len(found_paths), 1)
-        self.assertTrue(
-            Path(found_paths[0]).name == "photo.jpg"
-        )
+        self.assertEqual(Path(found_paths[0]).name, "photo.jpg")
 
 
 if __name__ == "__main__":

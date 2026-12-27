@@ -111,6 +111,30 @@ class OrganizerHelpersTests(unittest.TestCase):
         self.assertIn("-testname<quicktime:createdate", command)
         self.assertIn("-testname<exif:datetimeoriginal", command)
 
+    def test_exiftool_error_text_with_zero_returncode_is_reported(self):
+        completed_process = subprocess.CompletedProcess(
+            args=["exiftool"],
+            returncode=0,
+            stdout="",
+            stderr="Error: File not found",
+        )
+        with tempfile.TemporaryDirectory() as source_directory:
+            with tempfile.TemporaryDirectory() as target_directory:
+                with patch(
+                    "utils.organizer_helpers.shutil.which",
+                    return_value="/usr/bin/exiftool",
+                ):
+                    with patch(
+                        "utils.organizer_helpers.subprocess.run",
+                        return_value=completed_process,
+                    ):
+                        with patch("utils.organizer_helpers.exiftool_organize_error"):
+                            result = rename_and_move_media_files(
+                                source_directory, target_directory
+                            )
+
+        self.assertFalse(result.success)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -37,19 +37,21 @@ def main():
         media_hashes = hash_result.media_hashes
 
         for hashing_error in hash_result.errors:
-            print(
-                f"Could not hash {hashing_error.file_path}: {hashing_error.reason}",
-                file=sys.stderr,
+            error_message = (
+                f"Could not hash {hashing_error.file_path}: "
+                f"{hashing_error.reason}"
             )
+            print(error_message, file=sys.stderr)
+            LOGGER.error("%s", error_message)
 
     if tool_name == "find_dupes":
         report_path = output_directory / "image_hashes.txt"
         try:
             with report_path.open("w", encoding="utf-8") as hash_text:
-                for hash in media_hashes:
-                    if len(media_hashes[hash]) > 1:
-                        hash_text.write(f"{hash}:\n")
-                        for image_path in media_hashes[hash]:
+                for media_hash, duplicate_paths in media_hashes.items():
+                    if len(duplicate_paths) > 1:
+                        hash_text.write(f"{media_hash}:\n")
+                        for image_path in duplicate_paths:
                             hash_text.write(f"  {image_path}\n")
                         hash_text.write("\n")
         except OSError as error:
@@ -57,7 +59,12 @@ def main():
             raise SystemExit(1)
 
     if tool_name == "prune_media":
-        pruning_result = prune_media_paths(media_hashes, dry_run=args.test)
+        pruning_result = prune_media_paths(
+            media_hashes,
+            dry_run=args.test,
+            file_content_hashes=hash_result.file_content_hashes,
+            file_sizes=hash_result.file_sizes,
+        )
 
         for kept_path in pruning_result.kept_paths:
             print(f"Keeping: {kept_path}")
